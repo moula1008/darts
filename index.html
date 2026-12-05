@@ -50,6 +50,21 @@ th{font:700 13px "Zen Kaku Gothic New",sans-serif;color:var(--mute)}
 td:first-child,th:first-child{text-align:left;color:var(--mute)}
 tr.cur td{background:color-mix(in srgb,var(--red) 12%,transparent)}
 .hide{display:none}
+.rh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.small{min-height:34px;padding:4px 10px;font-size:13px}
+.mut{color:var(--mute);margin:0}
+#hpSeg{margin:8px 0}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{border-bottom:1px solid var(--line)}
+.rank li>button{width:100%;display:grid;grid-template-columns:28px 76px 1fr;gap:8px;align-items:baseline;text-align:left;border:0;background:none;border-radius:0}
+.rn{font:700 20px "Barlow Condensed",sans-serif;color:var(--mute)}
+.rs{font:700 30px/1 "Barlow Condensed",sans-serif}
+.rm{font-size:13px;color:var(--mute)}
+.hg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0 10px}
+.hc{background:color-mix(in srgb,var(--red) var(--a),var(--act));border:1px solid var(--line);border-radius:8px;padding:4px 2px;text-align:center;line-height:1.15}
+.hn{display:block;font-size:11px;color:var(--mute)}
+.hv{display:block;font:700 22px "Barlow Condensed",sans-serif}
+.hs{display:block;font-size:10px;color:var(--mute);white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.pl{transition:border-color .15s}}
 </style>
 </head>
@@ -90,7 +105,9 @@ tr.cur td{background:color-mix(in srgb,var(--red) 12%,transparent)}
     </div>
   </div>
   <div class="panel" id="tbl"></div>
+  <div class="panel" id="hits"></div>
 </section>
+<section class="panel hide" id="rankp"></section>
 </main>
 
 <script src="darts.js"></script>

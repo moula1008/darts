@@ -12,10 +12,10 @@ function renderSetup(){
   seg($('#nSeg'),[1,2,3,4].map(v=>[v,v+'人']),S.n,v=>S.n=v);
   $('#names').innerHTML='';
   for(let i=0;i<S.n;i++){const inp=document.createElement('input');inp.type='text';inp.value=S.names[i];inp.maxLength=10;inp.setAttribute('aria-label','プレイヤー'+(i+1)+'の名前');inp.oninput=()=>{S.names[i]=inp.value;save()};$('#names').appendChild(inp)}
-  save();
+  save();renderRank();
 }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;renderSetup()});
-$('#go').onclick=()=>{S.log=[];S.mult=1;S.on=true;save();show()};
+$('#go').onclick=()=>{S.log=[];S.mult=1;S.on=true;S.gid=Date.now();S.saved=null;save();show()};
 let armT;
 $('#reset').onclick=()=>{const b=$('#reset');if(S.log.length&&!replay().over&&!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すと終了';clearTimeout(armT);armT=setTimeout(()=>{delete b.dataset.arm;b.textContent='設定に戻る'},3000);return}clearTimeout(armT);delete b.dataset.arm;b.textContent='設定に戻る';S.on=false;S.log=[];save();show()};
 $('#undo').onclick=()=>{S.log.pop();save();render()};
@@ -80,12 +80,14 @@ function render(){
     d.innerHTML=`<div class="nm">${esc(S.names[p]||'P'+(p+1))}</div><div class="big">${big}</div><div class="sub">${sub}</div><div class="chips">${chips}</div>`;
     P.appendChild(d);
   }
+  const rk=S.mode==='cu'?syncRank(R,tot):[];renderHits(R);
   // banner
   const B=$('#banner');B.innerHTML='';
   if(R.over){
     let msg;
     if(S.mode==='cu'){const max=Math.max(...tot);const w=tot.map((v,i)=>v===max?i:-1).filter(i=>i>=0);msg=n===1?`終了！ 合計 ${tot[0]} 点`:(w.length>1?'引き分け ':'')+w.map(i=>S.names[i]).join('・')+(w.length>1?'':` の勝ち（${max}点）`)}
     else msg=`${S.names[R.winner]} の勝ち！`;
+    if(rk.length)msg+='　🏆 '+rk.join('、');
     B.innerHTML=`<div class="banner" role="status">${esc(msg)}</div>`;
   }else if(R.T.length&&R.T[R.T.length-1].bust&&R.T[R.T.length-1].done){B.innerHTML='<div class="banner" style="background:var(--red)" role="status">バースト。得点は無効です</div>'}
   // pad state
@@ -112,6 +114,53 @@ function render(){
       tb.innerHTML='<table><tr><th>投</th><th>名前</th><th>内訳</th><th>得点</th></tr>'+hist.slice(-8).reverse().map((t,i)=>`<tr><td>${hist.length-i}</td><td>${esc(S.names[t.p])}</td><td>${t.darts.map(x=>x.l).join(' ')}</td><td>${t.bust?'バースト':tsum(t)}</td></tr>`).join('')+'</table>';
     }
   }
+}
+const RK='dartsTop5';let openRank=-1,armC=false,hp=0;
+function getRank(){try{return JSON.parse(localStorage.getItem(RK))||[]}catch(e){return[]}}
+function putRank(a){try{localStorage.setItem(RK,JSON.stringify(a))}catch(e){}}
+function info(d){const l=d.l;if(l==='ミス')return{b:0,m:1};if(l==='BULL')return{b:25,m:1};if(l==='D-BULL')return{b:25,m:2};const m=l[0]==='T'?3:l[0]==='D'?2:1;return{b:parseInt(m>1?l.slice(1):l),m}}
+function hitsOf(R,p){const h={};R.T.forEach(t=>{if(t.p===p)t.darts.forEach(d=>{const i=info(d);(h[i.b]=h[i.b]||[0,0,0])[i.m-1]++})});return h}
+function hitsHtml(h){
+  const keys=[...Array(20).keys()].map(i=>i+1).concat([25,0]);
+  const tot=k=>(h[k]||[0,0,0]).reduce((a,x)=>a+x,0);
+  const max=Math.max(1,...keys.map(tot));
+  return '<div class="hg">'+keys.map(k=>{const c=h[k]||[0,0,0],t=tot(k);
+    const nm=k===25?'BULL':k===0?'ミス':k;
+    const sub=k===0?'':k===25?`25:${c[0]} 50:${c[1]}`:`S${c[0]} D${c[1]} T${c[2]}`;
+    return `<div class="hc" style="--a:${Math.round(t/max*55)}%"><span class="hn">${nm}</span><span class="hv">${t}</span><span class="hs">${sub}</span></div>`}).join('')+'</div>';
+}
+function renderHits(R){
+  if(hp>=S.n)hp=0;
+  const el=$('#hits');
+  let h='<div class="rh"><b>命中カウント</b></div>';
+  if(S.n>1)h+='<div class="seg" id="hpSeg">'+S.names.slice(0,S.n).map((x,i)=>`<button data-p="${i}" aria-pressed="${i===hp}">${esc(x)}</button>`).join('')+'</div>';
+  h+=hitsHtml(hitsOf(R,hp));
+  el.innerHTML=h;
+  el.querySelectorAll('#hpSeg button').forEach(b=>b.onclick=()=>{hp=+b.dataset.p;render()});
+}
+function syncRank(R,tot){
+  if(!S.gid){S.gid=Date.now();S.saved=null}
+  let a=getRank();const msgs=[];
+  if(!R.over&&S.saved===S.gid){a=a.filter(x=>x.gid!==S.gid);putRank(a);S.saved=null;save()}
+  if(R.over&&S.saved!==S.gid){
+    const d=new Date(),ds=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+    for(let p=0;p<S.n;p++)a.push({gid:S.gid,name:S.names[p]||'P'+(p+1),score:tot[p],date:ds,hits:hitsOf(R,p)});
+    a.sort((x,y)=>y.score-x.score);a=a.slice(0,30);putRank(a);S.saved=S.gid;save();
+  }
+  if(R.over)a.slice(0,5).forEach((x,i)=>{if(x.gid===S.gid)msgs.push(`${x.name} ${i+1}位`)});
+  renderRank();
+  return msgs;
+}
+function renderRank(){
+  const p=$('#rankp');p.classList.toggle('hide',S.mode!=='cu');
+  const a=getRank().slice(0,5);
+  let h=`<div class="rh"><b>カウントアップ ベスト5</b><button id="rclr" class="small">${armC?'もう一度押すと消去':'消去'}</button></div>`;
+  if(!a.length)h+='<p class="mut">まだ記録がありません</p>';
+  else h+='<ol class="rank">'+a.map((x,i)=>`<li><button data-i="${i}" aria-expanded="${openRank===i}"><span class="rn">${i+1}</span><span class="rs">${x.score}</span><span class="rm">${esc(x.name)}・${x.date}　${openRank===i?'▲':'▼ 命中'}</span></button>${openRank===i?hitsHtml(x.hits||{}):''}</li>`).join('')+'</ol>';
+  p.innerHTML=h;
+  p.querySelectorAll('li>button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;openRank=openRank===i?-1:i;renderRank()});
+  const c=$('#rclr');c.disabled=!a.length;
+  c.onclick=()=>{if(!armC){armC=true;renderRank();setTimeout(()=>{armC=false;renderRank()},3000);return}putRank([]);armC=false;openRank=-1;renderRank()};
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function show(){$('#setup').classList.toggle('hide',S.on);$('#game').classList.toggle('hide',!S.on);if(S.on)render();else renderSetup()}
