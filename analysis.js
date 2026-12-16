@@ -45,7 +45,7 @@ function ratingOf(name) {
         .filter(Number.isFinite);
     const o1 = gamesOf(name, "01")
         .filter((e) => e.p.turns)
-        .map((e) => (e.g.start - e.p.rem) / e.p.turns);
+        .map((e) => ((e.p.start || e.g.start) - e.p.rem) / e.p.turns);
     const rc = (a) => 1 + Math.max(0, a - 200) / 40,
         r1 = (a) => Math.max(1, (a - 15) / 3.2),
         cl = (v) => Math.min(30, v);
@@ -139,10 +139,12 @@ function recordsHtml(name, mode) {
     if (!E.length) return "";
     const wins = E.filter((e) => e.p.win),
         avgs = E.filter((e) => e.p.turns).map(
-            (e) => (e.g.start - e.p.rem) / e.p.turns
+            (e) => ((e.p.start || e.g.start) - e.p.rem) / e.p.turns
         );
     const starts = [
-        ...new Set(wins.filter((e) => e.p.turns).map((e) => e.g.start)),
+        ...new Set(
+            wins.filter((e) => e.p.turns).map((e) => e.p.start || e.g.start)
+        ),
     ].sort((a, b) => a - b);
     return (
         `<p class="sec">ハイスコア・記録（01）</p><div class="sg2">` +
@@ -154,7 +156,10 @@ function recordsHtml(name, mode) {
                     `${s} 最少ターン上がり`,
                     Math.min(
                         ...wins
-                            .filter((e) => e.g.start === s && e.p.turns)
+                            .filter(
+                                (e) =>
+                                    (e.p.start || e.g.start) === s && e.p.turns
+                            )
                             .map((e) => e.p.turns)
                     ) + "ターン"
                 )

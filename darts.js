@@ -8,6 +8,9 @@ let S = {
     log: [],
     on: false,
     mult: 1,
+    hcOn: false,
+    hc01: [0, 0, 0, 0],
+    hcB: [0, 0, 0, 0],
 };
 try {
     const j = localStorage.getItem("darts");
@@ -60,13 +63,32 @@ function renderSetup() {
         (v) => (S.dout = v)
     );
     seg(
+        $("#hcSeg"),
+        [
+            [false, "なし"],
+            [true, "あり"],
+        ],
+        S.hcOn,
+        (v) => (S.hcOn = v)
+    );
+    seg(
         $("#nSeg"),
         [1, 2, 3, 4].map((v) => [v, v + "人"]),
         S.n,
         (v) => (S.n = v)
     );
     $("#names").innerHTML = "";
+    const hc = S.hcOn && S.n > 1,
+        is01 = S.mode === "01",
+        arr = is01 ? S.hc01 : S.hcB;
+    $("#hcBox").classList.toggle("hide", S.n < 2);
+    $("#hcNote").classList.toggle("hide", !hc);
+    $("#hcNote").textContent = is01
+        ? "右の欄に、その人の持ち点を入力します。空欄は標準の持ち点です。"
+        : "右の欄に、開始時に加算する点数を入力します。空欄は0点です。";
     for (let i = 0; i < S.n; i++) {
+        const row = document.createElement("div");
+        row.className = "nrow" + (hc ? " hc" : "");
         const inp = document.createElement("input");
         inp.type = "text";
         inp.value = S.names[i];
@@ -76,7 +98,28 @@ function renderSetup() {
             S.names[i] = inp.value;
             save();
         };
-        $("#names").appendChild(inp);
+        row.appendChild(inp);
+        if (hc) {
+            const h = document.createElement("input");
+            h.type = "number";
+            h.inputMode = "numeric";
+            h.min = is01 ? 2 : 0;
+            h.max = 9999;
+            h.step = 1;
+            h.placeholder = is01 ? "持ち点 " + S.start : "加算 0";
+            h.value = arr[i] || "";
+            h.setAttribute(
+                "aria-label",
+                "プレイヤー" + (i + 1) + (is01 ? "の持ち点" : "の加算点")
+            );
+            h.oninput = () => {
+                arr[i] =
+                    h.value === "" ? 0 : Math.max(0, Math.floor(+h.value) || 0);
+                save();
+            };
+            row.appendChild(h);
+        }
+        $("#names").appendChild(row);
     }
     save();
     renderRank();
@@ -90,6 +133,13 @@ document.querySelectorAll(".tab").forEach(
         })
 );
 $("#go").onclick = () => {
+    const hc = S.hcOn && S.n > 1;
+    S.starts = Array.from({ length: S.n }, (_, i) =>
+        hc && S.mode === "01" && S.hc01[i] >= 2 ? S.hc01[i] : S.start
+    );
+    S.bonus = Array.from({ length: S.n }, (_, i) =>
+        hc && S.mode !== "01" ? Math.max(0, S.hcB[i] || 0) : 0
+    );
     S.log = [];
     S.mult = 1;
     S.on = true;
@@ -125,10 +175,16 @@ $("#undo").onclick = () => {
     render();
 };
 
+function st(p) {
+    return (S.starts && S.starts[p]) || S.start;
+}
+function bo(p) {
+    return (S.bonus && S.bonus[p]) || 0;
+}
 function replay() {
     const n = S.n,
         T = [],
-        rem = Array(n).fill(S.start);
+        rem = Array.from({ length: n }, (_, p) => st(p));
     let over = false,
         winner = -1;
     const C = crInit(n);
@@ -267,6 +323,7 @@ function render() {
         if (S.mode === "cu") {
             big =
                 tot[p] +
+                bo(p) +
                 (on && R.open ? R.open.darts.reduce((a, x) => a + x.s, 0) : 0);
             sub =
                 `ラウンド ${Math.min(mine.length || 1, 8)} / 8` +
@@ -282,9 +339,7 @@ function render() {
                 (S.n > 1 ? `・${R.C.m[p].filter((v) => v >= 3).length}/7` : "");
         } else {
             big = R.rem[p];
-            const avg = cnt[p]
-                ? ((S.start - R.rem[p]) / cnt[p]).toFixed(1)
-                : "-";
+            const avg = cnt[p] ? ((st(p) - R.rem[p]) / cnt[p]).toFixed(1) : "-";
             sub = `3投平均 ${avg}`;
         }
         let chips = "";
@@ -305,6 +360,14 @@ function render() {
         } else if (on) {
             chips = '<span class="chip now">投げてください</span>';
         }
+        const tag =
+            S.mode === "01"
+                ? st(p) !== S.start
+                    ? ` <small>(${st(p)}スタート)</small>`
+                    : ""
+                : bo(p) > 0
+                ? ` <small>(+${bo(p)})</small>`
+                : "";
         let co = "";
         if (S.mode === "01" && !R.over) {
             const op = on ? R.open : null,
@@ -316,7 +379,7 @@ function render() {
         }
         d.innerHTML = `<div class="nm">${esc(
             S.names[p] || "P" + (p + 1)
-        )}</div><div class="big">${big}</div><div class="sub">${sub}</div><div class="chips">${chips}</div>${co}`;
+        )}${tag}</div><div class="big">${big}</div><div class="sub">${sub}</div><div class="chips">${chips}</div>${co}`;
         P.appendChild(d);
     }
     const rk = syncRank(R, tot);
@@ -328,8 +391,9 @@ function render() {
     if (R.over) {
         let msg;
         if (S.mode === "cu") {
-            const max = Math.max(...tot);
-            const w = tot
+            const ad = tot.map((v, p) => v + bo(p)),
+                max = Math.max(...ad);
+            const w = ad
                 .map((v, i) => (v === max ? i : -1))
                 .filter((i) => i >= 0);
             msg =
@@ -390,9 +454,14 @@ function render() {
             }
             h += "</tr>";
         }
+        if (tot.some((_, p) => bo(p) > 0))
+            h +=
+                "<tr><td>ハンデ</td>" +
+                tot.map((_, p) => `<td>+${bo(p)}</td>`).join("") +
+                "</tr>";
         h +=
             "<tr><td>計</td>" +
-            tot.map((v) => `<td>${v}</td>`).join("") +
+            tot.map((v, p) => `<td>${v + bo(p)}</td>`).join("") +
             "</tr></table>";
         tb.innerHTML = h;
         tb.classList.remove("hide");
@@ -524,9 +593,11 @@ function syncRank(R, tot) {
                 turns: cnt[p],
                 hits: hitsOf(R, p),
             };
+            if (S.mode === "01" && st(p) !== S.start) o.start = st(p);
+            if (bo(p)) o.bonus = bo(p);
             if (S.mode === "cu") o.score = tot[p];
             else if (S.mode === "cr") {
-                o.score = R.C.pts[p];
+                o.score = R.C.pts[p] - bo(p);
                 o.marks = R.C.mk[p];
                 o.closed = R.C.m[p].filter((v) => v >= 3).length;
                 o.win = p === R.winner;

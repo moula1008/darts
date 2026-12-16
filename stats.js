@@ -26,7 +26,7 @@ function series() {
                     v = p.marks / p.turns;
                 } else {
                     if (!p.turns) return;
-                    v = (g.start - p.rem) / p.turns;
+                    v = ((p.start || g.start) - p.rem) / p.turns;
                 }
                 if (typeof v === "number" && isFinite(v))
                     out.push({ ts: g.ts, v, win: p.win, rem: p.rem });
