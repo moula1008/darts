@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#e8ebec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161a" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ダーツ">
 <title>ダーツスコア｜カウントアップ・01</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
@@ -17,6 +25,31 @@ body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:500 16p
 h1{font-size:20px;margin:4px 0 14px;display:flex;align-items:center;gap:10px}
 h1 i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,var(--red) 0 22%,var(--green) 22% 45%,var(--ink) 45% 70%,var(--panel) 70%);border:2px solid var(--ink);display:inline-block}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.tab{font-size:14px;padding:12px 2px}
+.sg2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.sc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sc span{display:block;font-size:12px;color:var(--mute)}
+.sc b{font:700 28px/1.1 "Barlow Condensed",sans-serif}
+.rt{display:flex;align-items:center;gap:12px}
+.rt>b{font:700 44px/1 "Barlow Condensed",sans-serif}
+.bar{flex:1;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red)}
+.sec{font-weight:700;margin:16px 0 8px}
+.co{grid-column:1/3;display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;font:600 17px "Barlow Condensed",sans-serif}
+.co span{font:700 12px "Zen Kaku Gothic New",sans-serif;color:var(--mute);margin-right:2px}
+.co b{background:var(--green);color:var(--onacc);border-radius:8px;padding:1px 10px;font-weight:600}
+.co i{font-style:normal;color:var(--mute)}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+.cot{max-height:320px;overflow:auto;margin-top:8px}
+.cot td:last-child,.cot th:last-child{text-align:left}
+.crt td{font-size:20px}
+.crt td.cl{color:var(--green)}
+.crt th.cur{color:var(--red)}
+.crt tr.dead td{opacity:.35}
+.nrow{display:grid;grid-template-columns:1fr;gap:0 8px}
+.nrow.hc{grid-template-columns:1fr 120px}
+.nm small{font-weight:500;color:var(--mute)}
+.leg{font-size:12px;color:var(--mute);margin:4px 0 0}
 button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--act);border-radius:10px;padding:12px 8px;min-height:44px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 button:disabled{opacity:.35;cursor:not-allowed}
@@ -25,7 +58,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 label{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--onacc)}
-input[type=text]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--act);color:var(--ink);margin-bottom:6px}
+input[type=text],input[type=number]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--act);color:var(--ink);margin-bottom:6px}
 .primary{width:100%;background:var(--red);border-color:var(--red);color:var(--onacc);font-weight:700;font-size:18px;margin-top:16px;padding:14px}
 .players{display:grid;gap:8px;margin-bottom:12px}
 .pl{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}
@@ -76,21 +109,29 @@ tr.cur td{background:color-mix(in srgb,var(--red) 12%,transparent)}
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-mode="cu">カウントアップ</button>
     <button class="tab" role="tab" data-mode="01">01ゲーム</button>
+    <button class="tab" role="tab" data-mode="cr">クリケット</button>
+    <button class="tab" role="tab" data-mode="stats">成績</button>
   </div>
-  <div class="panel">
+  <div class="panel" id="opts">
     <div id="o01">
       <label>持ち点</label>
       <div class="seg" id="startSeg"></div>
       <label>フィニッシュ</label>
       <div class="seg" id="doutSeg"></div>
     </div>
+    <p id="crNote" class="hide" style="margin:0;color:var(--mute)">15〜20とブルを3マークでクローズ。得点あり・15ラウンド制です。1人なら練習用（MPR）になります。</p>
     <p id="cuNote" class="hide" style="margin:0;color:var(--mute)">8ラウンド×3投の合計点で競います。</p>
     <label>人数</label>
     <div class="seg" id="nSeg"></div>
+    <div id="hcBox"><label>ハンデ</label>
+    <div class="seg" id="hcSeg"></div></div>
     <label>名前</label>
     <div id="names"></div>
+    <p id="hcNote" class="leg hide"></p>
     <button class="primary" id="go">ゲーム開始</button>
   </div>
+  <section id="statsv" class="hide"></section>
+  <div class="panel" id="data"></div>
 </section>
 
 <section id="game" class="hide">
@@ -105,11 +146,18 @@ tr.cur td{background:color-mix(in srgb,var(--red) 12%,transparent)}
     </div>
   </div>
   <div class="panel" id="tbl"></div>
+  <details class="panel hide" id="coP"><summary>チェックアウト早見表</summary><div id="cobody"></div></details>
   <div class="panel" id="hits"></div>
 </section>
 <section class="panel hide" id="rankp"></section>
 </main>
 
+<script src="store.js"></script>
+<script src="stats.js"></script>
+<script src="analysis.js"></script>
+<script src="checkout.js"></script>
+<script src="cricket.js"></script>
 <script src="darts.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>
